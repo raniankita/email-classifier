@@ -1,8 +1,8 @@
-import os, json
+import os
 from typing import Literal
 from dotenv import load_dotenv
 from openai import OpenAI
-from pydantic import BaseModel, ValidationError
+from pydantic import BaseModel, Field, ValidationError
 
 load_dotenv()
 
@@ -14,10 +14,20 @@ client = OpenAI(
 MODEL = "openai/gpt-oss-120b"  # Groq docs me current naam check kar lena
 
 class EmailResult(BaseModel):
-    category: Literal["delivery", "payment", "refund", "product_issue", "general_query", "other"]
-    urgency: Literal["low", "medium", "high"]
-    sentiment: Literal["positive", "neutral", "negative"]
-    summary: str
+    category: Literal[
+        "delivery", "payment", "refund", "product_issue", "general_query", "other"
+    ] = Field(description="Main topic of the email")
+    urgency: Literal["low", "medium", "high"] = Field(
+        description="How soon the customer needs a response"
+    )
+    sentiment: Literal["positive", "neutral", "negative"] = Field(
+        description="Customer's overall tone"
+    )
+    summary: str = Field(
+        min_length=5,
+        max_length=300,
+        description="One short sentence summarising the email",
+    )
 
 SYSTEM_PROMPT = """You are an email classifier for a customer support team.
 Return ONLY a JSON object with these keys:
@@ -40,7 +50,7 @@ def classify_email(text: str) -> EmailResult:
         )
         raw = response.choices[0].message.content
         try:
-            return EmailResult(**json.loads(raw))
-        except (json.JSONDecodeError, ValidationError):
+            return EmailResult.model_validate_json(raw)
+        except ValidationError as e:
             if attempt == 1:
                 raise
