@@ -22,7 +22,7 @@ from classifier import EmailResult
 # Windows consoles often can't print Hindi/Tamil/Arabic etc. without this.
 sys.stdout.reconfigure(encoding="utf-8")
 
-URL = "http://127.0.0.1:5000/classify"  # use port 8000 if you moved to FastAPI
+URL = "http://127.0.0.1:8000/classify"  # use port 8000 if you moved to FastAPI
 DELAY = 1.5  # seconds between calls (free-tier rate limit)
 
 

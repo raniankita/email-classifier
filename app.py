@@ -1,28 +1,34 @@
-from flask import Flask, request, jsonify
-from classifier import classify_email
+import logging
 
-app = Flask(__name__)
+from fastapi import FastAPI, HTTPException
+from pydantic import BaseModel, ConfigDict, Field
+
+from classifier import EmailResult, classify_email
+
+logger = logging.getLogger("email-classifier")
+
+app = FastAPI(title="Email Classifier")
+
+
+class ClassifyRequest(BaseModel):
+    """Incoming request body. FastAPI validates it before our code runs."""
+    model_config = ConfigDict(str_strip_whitespace=True)
+
+    email: str = Field(min_length=1, max_length=5000, description="Raw email text")
+
 
 @app.get("/health")
 def health():
-    return jsonify({"status": "ok"})
+    return {"status": "ok"}
 
-@app.post("/classify")
-def classify():
-    data = request.get_json(silent=True) or {}
-    text = (data.get("email") or "").strip()
 
-    if not text:
-        return jsonify({"error": "'email' field is required"}), 400
-    if len(text) > 5000:
-        return jsonify({"error": "email too long (max 5000 chars)"}), 413
-
+# Plain `def` (not `async def`) on purpose: classify_email is synchronous and
+# blocking, and FastAPI runs plain `def` endpoints in a thread pool so they
+# don't freeze the server.
+@app.post("/classify", response_model=EmailResult)
+def classify(req: ClassifyRequest):
     try:
-        result = classify_email(text)
-        return jsonify(result.model_dump())
+        return classify_email(req.email)
     except Exception:
-        app.logger.exception("classification failed")
-        return jsonify({"error": "classification failed, try again"}), 502
-
-if __name__ == "__main__":
-    app.run(debug=True)
+        logger.exception("classification failed")
+        raise HTTPException(status_code=502, detail="classification failed, try again")
